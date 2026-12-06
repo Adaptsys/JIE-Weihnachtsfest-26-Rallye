@@ -453,6 +453,7 @@ function attachTeam(){
   unsub.push(store.watch("teams/"+S.code,async t=>{
     if(!t){S.team=null;S.code=null;devSet("team-code",null);S.joinErr="Dieses Team gibt es nicht mehr. Die Orga hat das Spiel wohl zurückgesetzt.";return render()}
     S.team=t;
+    if(!t.owner&&S.user){store.update("teams/"+S.code,{owner:S.user.uid,ownerAt:Date.now()}).catch(e=>console.error(e))}
     if(!S.content){try{await loadContent()}catch(e){console.error(e)}}
     if(isOwner()&&!t.p){await store.update("teams/"+S.code,{p:{...newP(),order:[0,1,2,3].map(k=>(t.idx+k)%4)},lastActive:Date.now()})}
     if(S.pendingScan&&S.content&&P()){const tok=S.pendingScan;S.pendingScan=null;scan(tok)}
