@@ -7,7 +7,7 @@
 <title>JIE Punsch-Rallye</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@500;700&family=UnifrakturMaguntia&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="qrcode.js"></script>
 <style>
 /* Layout: one-column phone app — sticky race header with shared countdown, station card, fixed tab bar. Night-run look, single theme. */
 :root{
@@ -188,6 +188,12 @@ td.over{color:var(--bad);font-weight:700}
 .codecard{background:var(--bib);color:var(--bibink);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center}
 .codecard b{font-family:var(--mono);font-size:22px;letter-spacing:.08em}
 .codecard .qr svg,.codecard .qr img{width:150px;height:150px}
+.joinqr{display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;color:var(--bibink);border-radius:14px;padding:16px}
+.joinqr .qr svg,.joinqr .qr img{width:min(72vw,300px);height:auto;display:block}
+.joinqr b{font-family:var(--mono);font-size:26px;letter-spacing:.08em}
+.teampick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.teampick button{background:var(--panel2);border:2px solid var(--line);border-radius:8px;padding:10px 4px;font-weight:800}
+.teampick button.on{border-color:var(--gold);color:var(--gold)}
 .timebig{font-family:var(--mono);font-size:clamp(36px,10vw,54px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
 
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
@@ -321,7 +327,7 @@ function demoStore(){ // gleiche Schnittstelle, Daten im localStorage, für Test
 let store=null;
 const S={user:null,code:devGet("team-code"),team:null,photos:[],game:null,content:null,keyMissing:false,
   tab:"station",openQuest:null,pendingScan:null,finishAsk:false,joinErr:"",loginErr:"",
-  orga:{teams:[],photos:[],ready:false,setupMsg:"",dur:DEFAULT_MIN},ready:false};
+  orga:{teams:[],photos:[],ready:false,setupMsg:"",dur:DEFAULT_MIN,showTeam:-1},ready:false};
 let game=null, hillAsk=false, resetAsk=false, startAsk=false, bibTaps=[], unsub=[], unsubOrga=[];
 const newP=()=>({step:0,phase:"arrive",qi:0,tries:0,wrong:[],lockUntil:0,fb:null,res:null,joker:false,lens:null,hill:null,gdone:null,
   points:0,cat:{quiz:0,spiele:0,rentier:0,joker:0},mistakes:0,jokers:0,hillMs:null,hillWrong:0,hillGaveUp:false,stations:[],deer:[],log:[],finishedAt:0});
@@ -813,6 +819,11 @@ function viewOrga(){
    ${S.keyMissing?`<section class="card"><h3>Schritt 1: Schlüssel eintragen</h3><p class="mute small">Damit die Teams die Rätsel entschlüsseln können. Den Schlüssel hast du von Claude bekommen. Das musst du nur einmal machen.</p>
      <form id="keyform" class="stack" autocomplete="off"><div class="field"><label for="keyin">Schlüssel</label><input type="text" id="keyin" spellcheck="false"></div><div id="keyerr"></div><button class="btn gold slim" type="submit">Speichern</button></form></section>`:""}
    ${S.orga.ready&&!teams.length?`<section class="card"><h3>Schritt 2: Teams anlegen</h3><p class="mute small">Legt ${TEAM_COUNT} Teams mit zufälligen Team-Codes an. Die Codes druckst du danach auf Kärtchen.</p><button class="btn gold slim" data-act="mkteams">Teams anlegen</button></section>`:""}
+   ${teams.length?`<section class="card"><h3>Teams beitreten lassen</h3>
+    <p class="mute small">Zeig jedem Team seinen QR-Code auf diesem Handy. Das Team scannt ihn mit seinem Team-Handy und gibt sich dann einen Namen.</p>
+    <div class="teampick">${teams.map((t,i)=>`<button data-showteam="${i}" class="${S.orga.showTeam===i?"on":""}">Team ${t.idx+1}</button>`).join("")}</div>
+    ${S.orga.showTeam>=0&&teams[S.orga.showTeam]?(t=>`<div class="joinqr"><span class="eyebrow" style="color:#b52d40">Team ${t.idx+1}</span><div class="qr">${qrSvg(baseUrl()+"#t-"+t.id)}</div><b>${esc(t.id)}</b><span class="small">Scannen oder Code eintippen</span></div>
+      <button class="btn ghost slim" data-showteam="-1">QR-Code ausblenden</button>`)(teams[S.orga.showTeam]):""}</section>`:""}
    <section class="card" id="ogame"></section>
    <div class="chips" id="ochips"></div><div id="olead"></div>
    <div class="tbl" id="otbl"><table><thead><tr><th>#</th><th>Team</th><th>Code</th><th>Fortschritt</th><th class="num">Punkte</th><th class="num">Im Ziel</th><th class="num">Überzeit</th><th class="num">Zuletzt aktiv</th><th class="num">Bergwertung</th><th class="num">Fehler</th><th class="num">Joker</th><th>Team-Handy</th></tr></thead><tbody id="otbody"></tbody></table></div>
@@ -945,9 +956,10 @@ $("#robar").addEventListener("click",async e=>{
 });
 const VIEW_OK=new Set(["play","finish-no","logout"]);
 $("#view").addEventListener("click",async e=>{
-  const t=e.target.closest("[data-act],[data-ans],[data-lens],[data-g],[data-undo],[data-qopen],[data-qclose]"); if(!t)return;
+  const t=e.target.closest("[data-act],[data-ans],[data-lens],[data-g],[data-undo],[data-qopen],[data-qclose],[data-showteam]"); if(!t)return;
   const d=t.dataset, now=Date.now(), orga=isOrgaView();
   if(d.qopen){S.openQuest=d.qopen;return render()}
+  if(d.showteam!==undefined){S.orga.showTeam=+d.showteam;return render()}
   if(d.qclose!==undefined){S.openQuest=null;return render()}
   if(orga)return orgaClick(t,d);
   if(!isOwner()&&!VIEW_OK.has(d.act)){return toast("Nur das Team-Handy kann eingeben. Oben auf „Übernehmen“ tippen, um es zu werden.")}
