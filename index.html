@@ -112,6 +112,7 @@ body.ro .owner-only{opacity:.5;pointer-events:none}
 .meter i{display:block;height:100%;background:var(--gold);transition:width .1s}
 .bignum{font-family:var(--display);font-weight:900;font-size:64px;line-height:.9;font-variant-numeric:tabular-nums}
 .lens{aspect-ratio:4/3;max-width:100%;border-radius:12px;overflow:hidden;background:linear-gradient(#2a4577,#dfe8f5 78%,#fff);display:grid;place-items:center;border:4px solid var(--bib)}
+.lens.tall{aspect-ratio:3/4;max-height:58vh;margin:0 auto;width:auto}
 .lens .pic{font-size:clamp(110px,40vw,170px);line-height:1}
 .lens img.pic{width:100%;height:100%;object-fit:cover;transform:scale(1.15)}
 .hilltime{font-family:var(--mono);font-weight:700;font-size:clamp(48px,16vw,72px);text-align:center;font-variant-numeric:tabular-nums;color:var(--gold);line-height:1}
@@ -366,6 +367,7 @@ async function loadContent(){
   const key=await crypto.subtle.importKey("raw",b64d(k.k),"AES-GCM",false,["decrypt"]);
   const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(enc.iv)},key,b64d(enc.ct));
   S.content=JSON.parse(new TextDecoder().decode(pt));
+  [S.content.lens.img,...S.content.stations.map(s=>s.pic&&s.pic.img)].filter(Boolean).forEach(u=>{const i=new Image();i.src=u}); // Bilder vorladen, falls unterwegs das Netz schwach ist
   return true;
 }
 
@@ -599,7 +601,7 @@ function viewLens(p){const l=L();
    <button class="btn owner-only" data-act="lens-go">Linse putzen</button>`;
   const st2=`style="filter:blur(${lensBlur(p)}px)"`;
   return `<div class="qcount"><p class="eyebrow">Was ist das?</p><span class="stat"><b id="lenspts">${lensPts(p)}</b><span>Punkte jetzt</span></span></div>
-   <div class="lens">${l.img?`<img class="pic" id="lenspic" ${st2} src="${esc(l.img)}" alt="">`:`<span class="pic" id="lenspic" ${st2} aria-hidden="true">${l.emoji}</span>`}</div>
+   <div class="lens ${l.img?"tall":""}">${l.img?`<img class="pic" id="lenspic" ${st2} src="${esc(l.img)}" alt="">`:`<span class="pic" id="lenspic" ${st2} aria-hidden="true">${l.emoji}</span>`}</div>
    <div class="opts two">${p.lens.order.map(k=>`<button class="opt owner-only ${p.lens.wrong.includes(k)?"wrong":""}" data-lens="${k}" ${p.lens.wrong.includes(k)?"disabled":""}>${esc(l.options[k])}</button>`).join("")}</div>`;
 }
 function viewSprint(){
