@@ -236,12 +236,7 @@ const FB_CONFIG={
   messagingSenderId:"845445269317",
   appId:"1:845445269317:web:c43bc44855b68f82bb202c"
 };
-const TEAMS=[
-  {num:"07",name:"Rudolphs Raketen"},
-  {num:"24",name:"Glühwein-Gang"},
-  {num:"12",name:"Zimtstern-Sprinter"},
-  {num:"31",name:"Lebkuchen-Express"}
-];
+const TEAM_COUNT=4;            // Anzahl Teams (Team 1 bis 4), die Namen geben sich die Teams selbst
 const DEFAULT_MIN=70;            // Zeitlimit, in der Orga-Zentrale änderbar
 const JOKER_COST=50;
 const PENALTY=15;                // Sekunden Strafzeit bei falscher Antwort
@@ -349,6 +344,8 @@ function perm(n,seed){let x=hashStr(seed)||1;const a=[...Array(n).keys()];for(le
 function setHTML(el,h){if(el&&el.__h!==h){el.innerHTML=h;el.__h=h}}
 function toast(t){const b=$("#toastbox");b.innerHTML=`<div class="toast" role="status">${esc(t)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>b.innerHTML="",2800)}
 const isOrgaView=()=>location.hash==="#orga";
+const tName=t=>t?((t.p&&t.p.teamName)||("Team "+(t.idx+1))):"";
+const tLabel=t=>t.p&&t.p.teamName?`Team ${t.idx+1} · ${t.p.teamName}`:`Team ${t.idx+1}`;
 const P=()=>S.team&&S.team.p?S.team.p:null;
 const isOwner=()=>!!(S.team&&S.user&&S.team.owner===S.user.uid);
 const teamIdx=()=>S.team?S.team.idx:0;
@@ -391,7 +388,7 @@ function renderTop(){
   let cd=`<div class="stat"><b id="cd">–</b><span>Start folgt</span></div>`;
   if(end){const fin=p&&p.finishedAt; const ref=fin||now; const over=ref>end;
     cd=`<div class="stat ${over?"over":""}"><b id="cd">${over?"+"+fmt(ref-end):fmt(end-ref)}</b><span>${fin?"im Ziel":"Ziel "+clock(end)}</span></div>`}
-  setHTML($("#top"),`<header class="top"><div class="in"><button class="minibib" id="bib" aria-label="Startnummer ${esc(S.team.num)}">${esc(S.team.num)}</button><span class="team">${esc(S.team.name)}</span>
+  setHTML($("#top"),`<header class="top"><div class="in"><button class="minibib" id="bib" aria-label="Startnummer ${S.team.idx+1}">${S.team.idx+1}</button><span class="team">${esc(tName(S.team))}</span>
   ${cd}<div class="stat"><b>${teamPoints()}</b><span>Punkte</span></div></div></header>`);
 }
 function teamPoints(){const p=P();if(!p)return 0;return p.points+photoPts(S.photos)+adjSum(S.team.adj)}
@@ -479,9 +476,10 @@ function scrollBox(text,head){return `<div class="scroll"><span class="head">${h
 function viewStation(){
   const p=P(), c=S.content;
   if(!c) return `<div class="card"><h3>Gleich geht's los</h3><p class="mute">${S.keyMissing?"Die Orga bereitet das Spiel noch vor.":"Lade die Rätsel …"}</p></div>`;
-  if(!p) return `<div class="card"><h3>Willkommen, ${esc(S.team.name)}!</h3><p class="mute">Das Team-Handy richtet das Spiel ein …</p></div>`;
+  if(!p) return `<div class="card"><h3>Willkommen, ${esc(tName(S.team))}!</h3><p class="mute">Das Team-Handy richtet das Spiel ein …</p></div>`;
+  if(!p.teamName) return isOwner()?viewNameForm():`<div class="card"><p class="eyebrow">Team ${S.team.idx+1}</p><h3>Gleich geht's los</h3><p class="mute">Das Team-Handy denkt sich gerade einen Teamnamen aus …</p></div>`;
   if(p.finishedAt) return viewFinished();
-  if(!started()) return `<section class="card"><p class="eyebrow">Ihr seid drin</p><h2>${esc(S.team.name)}</h2>
+  if(!started()) return `<section class="card"><p class="eyebrow">Warteraum · Team ${S.team.idx+1}</p><h2>${esc(tName(S.team))}</h2>
     <ul class="rules">
      <li><b>01</b><span>Es gibt 4 Stationen. Ein Rätsel in alter Zunge verrät jeweils den nächsten Ort. Wer verzweifelt, zieht den Joker (−${JOKER_COST} Punkte).</span></li>
      <li><b>02</b><span>Vor Ort den QR-Code scannen. Dann warten Fragen, ein Bilderrätsel und ein Mini-Spiel. Falsch geraten heißt ${PENALTY} Sekunden Strafzeit.</span></li>
@@ -490,7 +488,8 @@ function viewStation(){
      <li><b>+</b><span>Sidequests für Extrapunkte findet ihr unten im Tab. Und haltet in der ersten Stunde die Augen offen: Ein Rentier schaut vorbei.</span></li>
      <li><b>!</b><span>Bitte nicht googeln. Ehrensache unter Läufer*innen.</span></li>
     </ul>
-    <div class="feedback info center">Wartet auf den Startschuss der Orga …</div></section>
+    <div class="feedback info center">Wartet auf den Startschuss der Orga …</div>
+    <button class="btn ghost slim owner-only" data-act="rename">Teamnamen ändern</button></section>
     ${isOwner()?"":`<p class="demo center">Dieses Handy schaut nur zu.</p>`}`;
   if(p.step>=4) return `${route()}<section class="card center"><p class="eyebrow">Alle 4 Stationen geschafft</p><h2>Ab nach Hause!</h2>
     <div class="done-badge">✓</div><p>Lauft zurück zur USV-Laufbahn und scannt dort den Ziel-Code. Erst dann stoppt eure Uhr.</p>${manualCode()}</section>`;
@@ -506,6 +505,12 @@ function viewStation(){
     <p class="mute center">${p.step===3?"Das war die letzte Station!":"Weiter geht's. Das nächste Rätsel wartet."}</p>
     <button class="btn owner-only" data-act="next">${p.step===3?"Weiter":"Zur nächsten Kunde"}</button>`;
   return `${route()}<section class="card">${body}</section>`;
+}
+function viewNameForm(){
+  return `<div class="stack"><p class="eyebrow">Team ${S.team.idx+1} · Willkommen!</p><h1>Wie heißt ihr?</h1>
+   <p class="mute">Denkt euch einen Teamnamen aus. Je weihnachtlicher, desto besser. Er erscheint bei der Siegerehrung.</p></div>
+   <form class="card" id="nameform" autocomplete="off"><div class="field"><label for="tname">Teamname</label><input type="text" id="tname" maxlength="28" placeholder="z. B. Rudolphs Raketen"></div>
+   <div id="nameerr"></div><button class="btn" type="submit">Weiter in den Warteraum</button></form>`;
 }
 function manualCode(){return `<details class="small"><summary class="mute">QR-Code geht nicht? Code von Hand eingeben</summary>
   <form id="manualform" class="stack" style="margin-top:10px" autocomplete="off"><div class="field"><label for="mcode">Code unter dem QR-Code</label><input type="text" id="mcode" class="codein" maxlength="6" autocapitalize="characters"></div>
@@ -671,7 +676,7 @@ function finish(){
 function viewFinished(){
   const p=P(), end=endAt(S.game), over=end&&p.finishedAt>end?p.finishedAt-end:0;
   return `${route()}<section class="card center"><p class="eyebrow">Im Ziel · ${clock(p.finishedAt)}</p><h2>Geschafft!</h2><div class="done-badge">✓</div>
-   <p>${esc(S.team.name)} hat ${teamPoints()} Punkte gesammelt${p.step<4?` und ${p.step} von 4 Stationen geschafft`:""}.</p>
+   <p>${esc(tName(S.team))} hat ${teamPoints()} Punkte gesammelt${p.step<4?` und ${p.step} von 4 Stationen geschafft`:""}.</p>
    ${over?`<div class="feedback bad">${fmt(over)} über der Zeit. Die Orga rechnet das bei der Siegerehrung ab.</div>`:`<div class="feedback ok">Pünktlich im Ziel!</div>`}
    <p class="mute small">Bergwertung und Strafen werden erst bei der Siegerehrung aufgedeckt. Holt euch was Warmes!</p></section>`;
 }
@@ -773,7 +778,7 @@ $("#deerbox").addEventListener("click",e=>{
 /* =====================================================================
    ORGA-ZENTRALE
    ===================================================================== */
-const orgaTeamName=code=>{const t=S.orga.teams.find(x=>x.id===code);return t?t.name:code};
+const orgaTeamName=code=>{const t=S.orga.teams.find(x=>x.id===code);return t?tName(t):code};
 function attachOrga(){
   if(unsubOrga.length)return;
   unsubOrga.push(store.watchColl("teams",null,null,l=>{S.orga.teams=l.sort((a,b)=>a.idx-b.idx);S.orga.ready=true;orgaRender()},e=>{console.error(e);S.orga.setupMsg="Keine Berechtigung. Steht deine E-Mail in den Firebase-Regeln?";render()}));
@@ -784,7 +789,7 @@ function attachOrga(){
 function orgaRender(){ // nur Teile tauschen, damit Scrollposition und Eingaben bleiben
   if(!isOrgaView())return render();
   if(!$("#otbody")||!$("#ogame")){return render()}
-  const ids=S.orga.teams.map(t=>t.id+t.name).join()+"|"+S.keyMissing;
+  const ids=S.orga.teams.map(t=>t.id+tName(t)).join()+"|"+S.keyMissing;
   if(ids!==orgaRender.ids){orgaRender.ids=ids;return render()}
   updateOrga();
 }
@@ -807,14 +812,14 @@ function viewOrga(){
    ${S.orga.setupMsg?`<div class="feedback bad">${esc(S.orga.setupMsg)}</div>`:""}
    ${S.keyMissing?`<section class="card"><h3>Schritt 1: Schlüssel eintragen</h3><p class="mute small">Damit die Teams die Rätsel entschlüsseln können. Den Schlüssel hast du von Claude bekommen. Das musst du nur einmal machen.</p>
      <form id="keyform" class="stack" autocomplete="off"><div class="field"><label for="keyin">Schlüssel</label><input type="text" id="keyin" spellcheck="false"></div><div id="keyerr"></div><button class="btn gold slim" type="submit">Speichern</button></form></section>`:""}
-   ${S.orga.ready&&!teams.length?`<section class="card"><h3>Schritt 2: Teams anlegen</h3><p class="mute small">Legt ${TEAMS.length} Teams mit zufälligen Team-Codes an. Die Codes druckst du danach auf Kärtchen.</p><button class="btn gold slim" data-act="mkteams">Teams anlegen</button></section>`:""}
+   ${S.orga.ready&&!teams.length?`<section class="card"><h3>Schritt 2: Teams anlegen</h3><p class="mute small">Legt ${TEAM_COUNT} Teams mit zufälligen Team-Codes an. Die Codes druckst du danach auf Kärtchen.</p><button class="btn gold slim" data-act="mkteams">Teams anlegen</button></section>`:""}
    <section class="card" id="ogame"></section>
    <div class="chips" id="ochips"></div><div id="olead"></div>
    <div class="tbl" id="otbl"><table><thead><tr><th>#</th><th>Team</th><th>Code</th><th>Fortschritt</th><th class="num">Punkte</th><th class="num">Im Ziel</th><th class="num">Überzeit</th><th class="num">Zuletzt aktiv</th><th class="num">Bergwertung</th><th class="num">Fehler</th><th class="num">Joker</th><th>Team-Handy</th></tr></thead><tbody id="otbody"></tbody></table></div>
    <p class="demo">Punkte = Spielpunkte + bestätigte Fotos + Bergwertung (vorläufig) + eure Korrekturen. Überzeit zieht ihr selbst per Korrektur ab. Die Teams sehen weder Bergpunkte noch die anderen Teams.</p>
    <section class="card"><h3>Punkte anpassen</h3>
     <form id="adjform" class="stack" autocomplete="off">
-     <div class="field"><label for="adjteam">Team</label><select id="adjteam">${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.num)} · ${esc(t.name)}</option>`).join("")}</select></div>
+     <div class="field"><label for="adjteam">Team</label><select id="adjteam">${teams.map(t=>`<option value="${esc(t.id)}">${esc(tLabel(t))}</option>`).join("")}</select></div>
      <div class="row2"><div class="field"><label for="adjpts">Punkte (+ oder −)</label><input type="number" id="adjpts" step="1" inputmode="numeric" placeholder="50 oder -20"></div>
      <div class="field"><label for="adjreason">Grund</label><input type="text" id="adjreason" maxlength="60" placeholder="Überzeit"></div></div>
      <div id="adjerr"></div><button class="btn gold slim" type="submit">Buchen</button></form>
@@ -840,16 +845,16 @@ function updateOrga(){
   setHTML($("#ogame"),!g||!g.startedAt?`<h3>Startschuss</h3>
     <div class="row2"><div class="field"><label for="durin">Zeitlimit in Minuten</label><input type="number" id="durin" value="${S.orga.dur}" min="10" max="240"></div>
     <div class="field"><label>&nbsp;</label><button class="btn gold" data-act="start" ${S.orga.teams.length?"":"disabled"}>${startAsk?"Wirklich starten?":"Rallye starten"}</button></div></div>
-    <p class="mute small">Startet den Countdown bei allen Teams gleichzeitig. Teams können vorher schon beitreten.</p>`
+    <p class="small"><b>${S.orga.teams.filter(t=>t.p&&t.p.teamName).length} von ${S.orga.teams.length} Teams im Warteraum.</b> <span class="mute">Startet den Countdown bei allen Teams gleichzeitig.</span></p>`
    :`<div class="qcount"><h3>Countdown</h3><span class="demo">Start ${clock(g.startedAt)} · Ziel ${clock(end)}</span></div>
     <div class="timebig ${now>end?"over":""}" id="ocd" style="color:${now>end?"var(--bad)":"var(--gold)"}">${now>end?"+"+fmt(now-end):fmt(end-now)}</div>
     <div class="row2"><button class="btn ghost slim" data-act="time-minus">−5 Minuten</button><button class="btn ghost slim" data-act="time-plus">+5 Minuten</button></div>`);
   const going=rows.filter(r=>r.p&&!r.fin).length, done=rows.filter(r=>r.fin).length, late=rows.filter(r=>r.over>0&&!r.fin).length;
   setHTML($("#ochips"),`<div class="chip"><b>${going}</b><span>unterwegs</span></div><div class="chip"><b>${done}</b><span>im Ziel</span></div><div class="chip ${late?"over":""}"><b>${late}</b><span>über der Zeit</span></div><div class="chip ${pend.length?"warn":""}"><b>${pend.length}</b><span>Fotos offen</span></div>`);
-  setHTML($("#olead"),rows.length&&rows[0].pts>0?`<div class="prize">Aktuell vorn: ${esc(rows[0].t.name)} · Preis: Blackroll + Gel für jedes Teammitglied</div>`:"");
+  setHTML($("#olead"),rows.length&&rows[0].pts>0?`<div class="prize">Aktuell vorn: ${esc(tName(rows[0].t))} · Preis: Blackroll + Gel für jedes Teammitglied</div>`:"");
   setHTML($("#otbody"),rows.map((r,k)=>{const {t,p}=r, quiet=p&&!r.fin&&g&&g.startedAt&&now-(t.lastActive||0)>600000;
-    const st=r.fin?`<span class="pill ok">im Ziel</span>`:!p?`<span class="pill run">nicht beigetreten</span>`:`<div class="prog">${[0,1,2,3].map(x=>`<i class="${x<p.step?"on":""}"></i>`).join("")}</div>`;
-    return `<tr class="${k===0&&r.pts>0?"lead":""}"><td class="num">${k+1}</td><td><b>${esc(t.name)}</b></td><td class="num">${esc(t.id)}</td><td>${st}</td>
+    const st=r.fin?`<span class="pill ok">im Ziel</span>`:!p?`<span class="pill run">nicht beigetreten</span>`:!p.teamName?`<span class="pill pending">wählt Namen</span>`:!(g&&g.startedAt)?`<span class="pill ok">im Warteraum</span>`:`<div class="prog">${[0,1,2,3].map(x=>`<i class="${x<p.step?"on":""}"></i>`).join("")}</div>`;
+    return `<tr class="${k===0&&r.pts>0?"lead":""}"><td class="num">${k+1}</td><td><b>${esc(tName(t))}</b></td><td class="num">${esc(t.id)}</td><td>${st}</td>
      <td class="num"><b>${r.pts}</b></td><td class="num">${r.fin?clock(r.fin):"–"}</td><td class="num ${r.over?"over":""}">${r.over?"+"+fmt(r.over):"–"}</td>
      <td class="num ${quiet?"late":""}">${r.fin?"–":ago(t.lastActive)}</td>
      <td class="num">${p&&p.hillMs!=null?`${fmtHill(p.hillMs)} · +${r.hill}`:p&&p.hillGaveUp?"aufgegeben":"–"}</td><td class="num">${p?p.mistakes:"–"}</td><td class="num">${p?p.jokers:"–"}</td>
@@ -860,8 +865,8 @@ function updateOrga(){
 }
 function genCode(used){let c;do{c=rnd(CODE_WORDS)+"-"+(100+Math.floor(Math.random()*900))}while(used.includes(c));return c}
 async function makeTeams(){
-  const used=[];for(let i=0;i<TEAMS.length;i++){const code=genCode(used);used.push(code);
-    await store.set("teams/"+code,{num:TEAMS[i].num,name:TEAMS[i].name,idx:i,owner:null,ownerAt:0,lastActive:0,p:null,adj:[],createdAt:Date.now()})}
+  const used=[];for(let i=0;i<TEAM_COUNT;i++){const code=genCode(used);used.push(code);
+    await store.set("teams/"+code,{num:String(i+1),name:"Team "+(i+1),idx:i,owner:null,ownerAt:0,lastActive:0,p:null,adj:[],createdAt:Date.now()})}
   toast("Teams angelegt");
 }
 function qrSvg(text){try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){return `<p>${esc(text)}</p>`}}
@@ -873,7 +878,7 @@ function printSheet(kind){
     cards=c.stations.map((s,i)=>`<div class="pcard"><h4>Station: ${esc(s.title)}</h4><div class="qr">${qrSvg(baseUrl()+"#q-"+s.token)}</div><div class="code">${s.token}</div><p>Mit der Handy-Kamera scannen. Geht nicht? Code in der Rallye von Hand eingeben.</p></div>`).join("")
       +`<div class="pcard"><h4>Ziel · USV-Laufbahn</h4><div class="qr">${qrSvg(baseUrl()+"#q-"+c.finishToken)}</div><div class="code">${c.finishToken}</div><p>Scannen, sobald ihr zurück seid. Dann stoppt eure Uhr.</p></div>`;
   } else {
-    cards=S.orga.teams.map(t=>`<div class="pcard"><h4>${esc(t.num)} · ${esc(t.name)}</h4><div class="qr">${qrSvg(baseUrl()+"#t-"+t.id)}</div><div class="code">${esc(t.id)}</div><p>QR-Code scannen oder Code eingeben unter<br>${esc(baseUrl().replace(/^https?:\/\//,""))}</p></div>`).join("");
+    cards=S.orga.teams.map(t=>`<div class="pcard"><h4>Team ${t.idx+1}</h4><div class="qr">${qrSvg(baseUrl()+"#t-"+t.id)}</div><div class="code">${esc(t.id)}</div><p>QR-Code scannen oder Code eingeben unter<br>${esc(baseUrl().replace(/^https?:\/\//,""))}</p></div>`).join("");
   }
   $("#printarea").innerHTML=`<div class="pgrid">${cards}</div>`;
   document.body.classList.add("printing");setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove("printing"),500)},100);
@@ -884,13 +889,13 @@ function buildReport(){
   L2.push("JIE PUNSCH-RALLYE · ABSCHLUSSBERICHT","Erstellt: "+new Date().toLocaleString("de-DE"));
   if(g&&g.startedAt)L2.push(`Start: ${clockS(g.startedAt)}   Zeitlimit: ${g.durationMin} min   Zielzeit: ${clockS(end)}`);
   L2.push("","ENDSTAND (vor Abzug der Überzeit, falls nicht schon gebucht)");
-  rows.forEach((r,k)=>L2.push(`${k+1}. ${pad(r.t.name,22)} ${String(r.pts).padStart(5)} Punkte   ${r.fin?"im Ziel "+clockS(r.fin):"nicht im Ziel"}${r.over?"   Überzeit "+fmt(r.over):""}`));
+  rows.forEach((r,k)=>L2.push(`${k+1}. ${pad(tName(r.t),22)} ${String(r.pts).padStart(5)} Punkte   ${r.fin?"im Ziel "+clockS(r.fin):"nicht im Ziel"}${r.over?"   Überzeit "+fmt(r.over):""}`));
   L2.push("","BERGWERTUNG");
   const hl=S.orga.teams.filter(t=>t.p&&t.p.hillMs!=null).sort((a,b)=>a.p.hillMs-b.p.hillMs);
   if(!hl.length)L2.push("Noch keine Zeiten.");
-  hl.forEach((t,k)=>L2.push(`${k+1}. ${pad(t.name,22)} ${fmtHill(t.p.hillMs).padStart(7)}   +${HILL_PTS[k]||0}${t.p.hillWrong?"   (inkl. "+t.p.hillWrong+" Fehlversuche)":""}`));
+  hl.forEach((t,k)=>L2.push(`${k+1}. ${pad(tName(t),22)} ${fmtHill(t.p.hillMs).padStart(7)}   +${HILL_PTS[k]||0}${t.p.hillWrong?"   (inkl. "+t.p.hillWrong+" Fehlversuche)":""}`));
   rows.forEach(r=>{const {t,p}=r;
-    L2.push("","=".repeat(60),`TEAM ${t.num} · ${t.name} · Code ${t.id}`,"=".repeat(60));
+    L2.push("","=".repeat(60),`TEAM ${t.idx+1} · ${tName(t)} · Code ${t.id}`,"=".repeat(60));
     if(!p){L2.push("Nicht beigetreten.");return}
     L2.push(`Ziel: ${clockS(r.fin)}   Überzeit: ${r.over?fmt(r.over):"keine"}`);
     L2.push(`Punkte gesamt: ${r.pts}`);
@@ -970,6 +975,7 @@ $("#view").addEventListener("click",async e=>{
     else{$("#bcount").textContent=g.taps.length;$("#bmeter").style.width=g.taps.length/8*100+"%"}}
   else if(a==="beat-again"){game=null;render()}
   else if(a==="finish-yes"){finish()}
+  else if(a==="rename"){if(!started())edit(p=>{p.teamName=""})}
   else if(a==="finish-no"){S.finishAsk=false;render()}
 });
 async function orgaClick(t,d){
@@ -1017,9 +1023,12 @@ $("#view").addEventListener("submit",async e=>{
     if(Math.abs(pts)>2000)return err("Maximal 2.000 Punkte pro Buchung.");
     const tm=S.orga.teams.find(x=>x.id===team);err("");
     await store.update("teams/"+team,{adj:[...(tm.adj||[]),{pts,reason,at:now}]});
-    $("#adjpts").value="";$("#adjreason").value="";return toast(`${pts>0?"+":""}${pts} für ${tm.name} gebucht`)}
+    $("#adjpts").value="";$("#adjreason").value="";return toast(`${pts>0?"+":""}${pts} für ${tName(tm)} gebucht`)}
   if(!isOwner()&&id!=="qform"&&id!=="manualform")return toast("Nur das Team-Handy kann eingeben.");
   if(id==="qform")return submitQuest(e.target);
+  if(id==="nameform"){const v=$("#tname").value.trim().replace(/\s+/g," ");
+    if(v.length<2){$("#nameerr").innerHTML=`<div class="feedback bad">Mindestens zwei Buchstaben. Rudolph hat auch einen Namen.</div>`;return}
+    edit(p=>{p.teamName=v;log(p,`Teamname: ${v}`)});toast(`Willkommen im Warteraum, ${v}!`);return}
   if(id==="manualform"){const v=$("#mcode").value;if(v)scan(v);return}
   if(id==="wordform"){const v=$("#word").value.trim();if(!v){$("#worderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen. Ihr habt nur einen Versuch.</div>`;return}return answerText(v)}
   if(id==="hillform"){const p=P();if(!p.hill||p.gdone)return;const v=$("#hillcode").value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,""), h=S.content.hill;
