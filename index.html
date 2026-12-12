@@ -101,7 +101,10 @@ body.ro .owner-only{opacity:.5;pointer-events:none}
 .qcount{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 
 .rebus{display:flex;align-items:center;justify-content:center;background:var(--bib);color:var(--bibink);border-radius:12px;padding:18px 14px;min-height:140px;text-align:center;font-weight:700}
-.rebus img{max-height:300px;border-radius:6px}
+.rebus img{max-height:300px;border-radius:6px;cursor:zoom-in}
+.zoombox{position:fixed;inset:0;z-index:30;background:#000000ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out}
+.zoombox img{max-width:100%;max-height:85vh;object-fit:contain}
+.zoombox span{color:#fff;font-size:14px}
 .loud{display:flex;gap:12px;align-items:center;background:var(--gold);color:var(--bibink);border-radius:10px;padding:12px 14px;font-weight:800}
 .loud .ico{font-size:30px;line-height:1}
 
@@ -531,7 +534,7 @@ function viewQuiz(st,p){
     <button class="btn owner-only" data-act="qnext">Weiter</button>`}
   if(isPic){const pic=st.pic;
     return `${qHead(st,p,"Bilderrätsel")}<p class="q">Bilderrätsel: Welches Wort ist gesucht?</p>
-    <div class="rebus">${pic.img?`<img src="${esc(pic.img)}" alt="Bilderrätsel">`:esc(pic.placeholder||"Bild folgt")}</div>
+    <div class="rebus">${pic.img?`<img src="${esc(pic.img)}" alt="Bilderrätsel" data-zoom>`:esc(pic.placeholder||"Bild folgt")}</div>${pic.img?`<p class="demo center">Bild antippen zum Vergrößern</p>`:""}
     ${textForm("Lösungswort")}<p class="demo">Ein Versuch · richtig ${PIC_PTS} Punkte · falsch 0 Punkte, keine Strafzeit</p>`}
   if(q.type==="audio") return `${qHead(st,p,"Frage")}
     <div class="loud"><span class="ico">🔊</span><span>Dreht jetzt den Ton am Handy laut und schaltet den Lautlos-Modus aus, sonst hört ihr nichts!</span></div>
@@ -948,6 +951,11 @@ function handleHash(){
   render();window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",handleHash);
+document.addEventListener("click",e=>{ // Bilderrätsel groß anzeigen
+  const z=document.querySelector(".zoombox"); if(z){z.remove();return}
+  const im=e.target.closest("[data-zoom]"); if(!im)return;
+  const box=document.createElement("div");box.className="zoombox";box.innerHTML=`<img src="${im.getAttribute("src")}" alt="Bilderrätsel groß"><span>Tippen zum Schließen</span>`;document.body.appendChild(box);
+});
 $("#view").addEventListener("input",e=>{if(e.target.id==="durin")S.orga.dur=e.target.value});
 
 $("#robar").addEventListener("click",async e=>{
