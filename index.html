@@ -501,17 +501,18 @@ function viewStation(){
     <button class="btn ghost slim owner-only" data-act="rename">Teamnamen ändern</button></section>
     ${isOwner()?"":`<p class="demo center">Dieses Handy schaut nur zu.</p>`}`;
   if(p.step>=4) return `${route()}<section class="card center"><p class="eyebrow">Alle 4 Stationen geschafft</p><h2>Ab nach Hause!</h2>
-    <div class="done-badge">✓</div><p>Lauft zurück zur USV-Laufbahn und scannt dort den Ziel-Code. Erst dann stoppt eure Uhr.</p>${manualCode()}</section>`;
+    <div class="done-badge">✓</div><p>Lauft zurück zur USV-Laufbahn und scannt dort den Ziel-Code. Erst dann stoppt eure Uhr.</p>${manualCode()}</section>${walkBox(P())}`;
   const st=curSt(); let body="";
   if(p.phase==="arrive"){
     body=`<p class="eyebrow">Nächstes Ziel · Station ${p.step+1} von 4</p>
     ${scrollBox(st.riddle,"Kunde vom Wege")}
     ${p.joker?`<div class="reveal"><span class="eyebrow">Joker</span><br><b>${esc(st.title)}</b></div>`:`<button class="btn ghost slim owner-only" data-act="joker">Joker: Ort verraten (−${JOKER_COST} Punkte)</button>`}
     <p class="mute small">Am Ziel hängt ein QR-Code. Scannt ihn mit der Handy-Kamera, dann geht es hier weiter.</p>${manualCode()}`;
+    return `${route()}<section class="card">${body}</section>${walkBox(p)}`;
   } else if(p.phase==="quiz") body=viewQuiz(st,p);
   else if(p.phase==="game") body=viewGame(st,p);
   else body=`<p class="eyebrow">Station geschafft</p><h2>${esc(st.title)} ✓</h2><div class="done-badge">✓</div>
-    <p class="mute center">${p.step===3?"Das war die letzte Station!":"Weiter geht's. Das nächste Rätsel wartet."}</p>
+    <p class="mute center">${p.step===3?"Das war die letzte Station!":"Weiter geht's. Das nächste Rätsel wartet."} Euer Bilderrätsel dieser Station nehmt ihr mit auf den Weg.</p>
     <button class="btn owner-only" data-act="next">${p.step===3?"Weiter":"Zur nächsten Kunde"}</button>`;
   return `${route()}<section class="card">${body}</section>`;
 }
@@ -521,10 +522,31 @@ function viewNameForm(){
    <form class="card" id="nameform" autocomplete="off"><div class="field"><label for="tname">Teamname</label><input type="text" id="tname" maxlength="28" placeholder="z. B. Rudolphs Raketen"></div>
    <div id="nameerr"></div><button class="btn" type="submit">Weiter in den Warteraum</button></form>`;
 }
+function walkBox(p){
+  const w=p.walk; if(!w)return "";
+  const s=S.content.stations.find(x=>x.id===w.sid), pic=s.pic;
+  const head=`<div class="qcount"><p class="eyebrow">Bilderrätsel für unterwegs</p><span class="demo">von ${esc(s.title)}</span></div>`;
+  if(w.res)return `<section class="card">${head}<div class="feedback ${w.res.ok?"ok":"bad"}">${esc(w.res.text)}</div></section>`;
+  return `<section class="card">${head}<p class="q">Welches Wort ist gesucht?</p>
+    <div class="rebus"><img src="${esc(pic.img)}" alt="Bilderrätsel" data-zoom></div><p class="demo center">Bild antippen zum Vergrößern</p>
+    <p class="mute small">Grübelt beim Laufen, tippt aber bitte nur im Stehen. Sobald ihr die nächste Station scannt, ist dieses Rätsel vorbei.</p>
+    ${textBlock(pic,w,"Lösungswort","walkform","walkword","walkhint")}</section>`;
+}
+function closeWalk(q){if(q.walk&&!q.walk.res){const s=S.content.stations.find(x=>x.id===q.walk.sid);log(q,`Bilderrätsel ${s.title}: nicht gelöst (0)`)}q.walk=null}
+function answerWalk(v){
+  const p=clean(P()), w=p.walk; if(!w||w.res)return;
+  const s=S.content.stations.find(x=>x.id===w.sid), pic=s.pic, sol=pic.answers[0];
+  if(fuzzyOk(v,pic.answers)){const pts=ptsFor(w.wrong,w.hint);p.points+=pts;p.cat.quiz+=pts;w.res={ok:true,text:`Richtig, „${sol}“! +${pts} Punkte.`};toast(`Richtig! +${pts}`);
+    log(p,`Bilderrätsel ${s.title}: richtig im ${(w.wrong||0)+1}. Versuch${w.hint?" mit Hinweis":""} (+${pts})`)}
+  else{p.mistakes++;w.wrong=(w.wrong||0)+1;w.guesses=[...(w.guesses||[]),v];log(p,`Bilderrätsel ${s.title}: falsch („${v}“)`);
+    if(w.wrong>=PIC_TRIES)w.res={ok:false,text:`Alle ${PIC_TRIES} Versuche aufgebraucht. Gesucht war „${sol}“. Keine Punkte.`};
+    else{w.fb=rnd(["Leider falsch.","Knapp daneben?","Nope.","Fast! Oder auch nicht."]);toast(`Falsch. Noch ${PIC_TRIES-w.wrong} Versuche`)}}
+  saveP(p);
+}
 function manualCode(){return `<details class="small"><summary class="mute">QR-Code geht nicht? Code von Hand eingeben</summary>
   <form id="manualform" class="stack" style="margin-top:10px" autocomplete="off"><div class="field"><label for="mcode">Code unter dem QR-Code</label><input type="text" id="mcode" class="codein" maxlength="6" autocapitalize="characters"></div>
   <button class="btn slim" type="submit">Prüfen</button></form></details>`}
-function qHead(st,p,label){return `<div class="qcount"><p class="eyebrow">${esc(st.title)}</p><span class="demo">${label} ${Math.min(p.qi+1,st.qs.length+1)}/${st.qs.length+1}</span></div>`}
+function qHead(st,p,label){return `<div class="qcount"><p class="eyebrow">${esc(st.title)}</p><span class="demo">${label} ${Math.min(p.qi+1,st.qs.length)}/${st.qs.length}</span></div>`}
 function viewQuiz(st,p){
   const isPic=p.qi>=st.qs.length, q=isPic?null:st.qs[p.qi];
   if(p.res){const solved=isPic?st.pic:q;
@@ -535,31 +557,33 @@ function viewQuiz(st,p){
   if(isPic){const pic=st.pic;
     return `${qHead(st,p,"Bilderrätsel")}<p class="q">Bilderrätsel: Welches Wort ist gesucht?</p>
     <div class="rebus">${pic.img?`<img src="${esc(pic.img)}" alt="Bilderrätsel" data-zoom>`:esc(pic.placeholder||"Bild folgt")}</div>${pic.img?`<p class="demo center">Bild antippen zum Vergrößern</p>`:""}
-    ${textBlock(pic,p,"Lösungswort")}`}
+    ${textBlock(pic,{wrong:p.picWrong,hint:p.picHint,guesses:p.picGuesses,fb:p.fb},"Lösungswort","wordform","word","hint")}`}
   if(q.type==="audio") return `${qHead(st,p,"Frage")}
     <div class="loud"><span class="ico">🔊</span><span>Dreht jetzt den Ton am Handy laut und schaltet den Lautlos-Modus aus, sonst hört ihr nichts!</span></div>
     <p class="q">${esc(q.q)}</p><button class="btn gold" data-act="play" id="playbtn">▶ Abspielen</button>
     <p class="mute small">Ihr dürft es so oft abspielen, wie ihr wollt.</p>
-    ${textBlock(q,p,"Titel des Liedes")}`;
+    ${textBlock(q,{wrong:p.picWrong,hint:p.picHint,guesses:p.picGuesses,fb:p.fb},"Titel des Liedes","wordform","word","hint")}`;
   const locked=p.lockUntil>Date.now(), left=Math.ceil((p.lockUntil-Date.now())/1000), ord=perm(q.o.length,S.code+st.id+p.qi);
   return `${qHead(st,p,"Frage")}<p class="q">${esc(q.q)}</p>
     <div class="opts">${ord.map((k,n)=>`<button class="opt owner-only ${p.wrong.includes(k)?"wrong":""}" data-ans="${k}" ${locked||p.wrong.includes(k)?"disabled":""}><span class="k">${"ABC"[n]}</span>${esc(q.o[k])}</button>`).join("")}</div>
     ${locked?`<div class="feedback bad">${esc(p.fb)}<br>Strafzeit: <span id="lockleft">${left}</span> s</div>`:p.fb?`<div class="feedback bad">${esc(p.fb)} Weiter geht's.</div>`:""}
     <p class="demo">1. Versuch 100 Punkte · 2. Versuch 50 · danach 20</p>`;
 }
-const picPts=p=>Math.max(0,(PIC_PTS-PIC_STEP*(p.picWrong||0))/(p.picHint?2:1));
-function textBlock(q,p,label){
-  const left=PIC_TRIES-(p.picWrong||0);
-  return `${p.picHint?`<div class="reveal"><span class="eyebrow">Hinweis</span><br>${esc(q.hint)}</div>`:""}
-    ${(p.picGuesses||[]).length?`<div class="feedback bad">${esc(p.fb||"Leider falsch.")} Bisher probiert: ${p.picGuesses.map(g=>"„"+esc(g)+"“").join(", ")}</div>`:""}
-    ${textForm(label)}
-    <p class="small"><b>Jetzt noch ${picPts(p)} Punkte drin</b> <span class="mute">· noch ${left} ${left===1?"Versuch":"Versuche"} · jeder Fehlversuch −${PIC_STEP} · keine Strafzeit</span></p>
-    ${q.hint&&!p.picHint?`<button class="btn ghost slim owner-only" data-act="hint">Hinweis nehmen (Punkte halbieren)</button>`:""}`;
+const ptsFor=(wrong,hint)=>Math.max(0,(PIC_PTS-PIC_STEP*(wrong||0))/(hint?2:1));
+const picPts=p=>ptsFor(p.picWrong,p.picHint);
+// o = {wrong, hint, guesses, fb}; formId/inputId/hintAct je nachdem, ob Frage an der Station oder Bilderrätsel unterwegs
+function textBlock(q,o,label,formId,inputId,hintAct){
+  const left=PIC_TRIES-(o.wrong||0);
+  return `${o.hint?`<div class="reveal"><span class="eyebrow">Hinweis</span><br>${esc(q.hint)}</div>`:""}
+    ${(o.guesses||[]).length?`<div class="feedback bad">${esc(o.fb||"Leider falsch.")} Bisher probiert: ${o.guesses.map(g=>"„"+esc(g)+"“").join(", ")}</div>`:""}
+    ${textForm(label,formId,inputId)}
+    <p class="small"><b>Jetzt noch ${ptsFor(o.wrong,o.hint)} Punkte drin</b> <span class="mute">· noch ${left} ${left===1?"Versuch":"Versuche"} · jeder Fehlversuch −${PIC_STEP} · keine Strafzeit</span></p>
+    ${q.hint&&!o.hint?`<button class="btn ghost slim owner-only" data-act="${hintAct}">Hinweis nehmen (Punkte halbieren)</button>`:""}`;
 }
-function textForm(label){return `<form id="wordform" class="stack owner-only" autocomplete="off"><div class="field"><label for="word">${label}</label><input type="text" id="word" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-  <div id="worderr"></div><button class="btn" type="submit">Lösung abgeben</button></form>`}
+function textForm(label,formId="wordform",inputId="word"){return `<form id="${formId}" class="stack owner-only" autocomplete="off"><div class="field"><label for="${inputId}">${label}</label><input type="text" id="${inputId}" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div id="${inputId}err"></div><button class="btn" type="submit">Lösung abgeben</button></form>`}
 function nextQ(p){p.qi++;Object.assign(p,{tries:0,wrong:[],fb:null,res:null,lockUntil:0,picWrong:0,picHint:false,picGuesses:[]});
-  if(p.qi>st().qs.length){p.phase="game";p.gdone=null;p.lens=null;p.hill=null;game=null}}
+  if(p.qi>=st().qs.length){p.phase="game";p.gdone=null;p.lens=null;p.hill=null;game=null}}
 const st=()=>curSt();
 function answerMC(k){
   const p=clean(P()), s=st(), q=s.qs[p.qi];
@@ -614,6 +638,7 @@ function finishStation(skip){
   const p=clean(P()), s=st(); if(p.phase!=="game")return;
   if(skip)log(p,`${s.title}, Mini-Spiel aufgegeben`);
   p.phase="reward";const rec=p.stations.find(x=>x.id===s.id);if(rec)rec.doneAt=Date.now();
+  closeWalk(p);if(s.pic&&s.pic.img)p.walk={sid:s.id,wrong:0,hint:false,guesses:[],fb:null,res:null};
   log(p,`${s.title} abgeschlossen`);game=null;saveP(p);
 }
 const L=()=>S.content.lens;
@@ -681,7 +706,7 @@ function scan(tok){
   if(p.step>=4)return toast("Ihr habt alle Stationen. Zurück zur Laufbahn!");
   if(s.id!==curSt().id)return toast("Falsche Station! Euer Rätsel führt woanders hin.");
   if(p.phase!=="arrive"){S.tab="station";return render()}
-  edit(q=>{Object.assign(q,{phase:"quiz",qi:0,tries:0,wrong:[],fb:null,res:null,lockUntil:0,gdone:null,lens:null,hill:null});
+  edit(q=>{closeWalk(q);Object.assign(q,{phase:"quiz",qi:0,tries:0,wrong:[],fb:null,res:null,lockUntil:0,gdone:null,lens:null,hill:null,picWrong:0,picHint:false,picGuesses:[]});
     if(!q.stations.some(x=>x.id===s.id))q.stations.push({id:s.id,scannedAt:Date.now(),doneAt:0});log(q,`${s.title} erreicht`)});
   game=null;S.tab="station";toast(`${s.title} entsperrt!`);window.scrollTo(0,0);
 }
@@ -690,7 +715,7 @@ function finish(){
   if(!started())return toast("Das Spiel hat noch nicht begonnen.");
   if(p.step<4&&!S.finishAsk){S.finishAsk=true;S.tab="station";return render()}
   S.finishAsk=false;
-  edit(q=>{q.finishedAt=Date.now();log(q,`Im Ziel (${q.step} von 4 Stationen)`)});
+  edit(q=>{closeWalk(q);q.finishedAt=Date.now();log(q,`Im Ziel (${q.step} von 4 Stationen)`)});
   toast("Im Ziel! Die Uhr ist gestoppt.");
 }
 function viewFinished(){
@@ -988,6 +1013,7 @@ $("#view").addEventListener("click",async e=>{
     p.lens.wrong.push(k);toast(`Nope. −${l.wrongCost} Punkte`);return saveP(p)}
   const a=d.act, g=game;
   if(a==="joker"){if(P().joker)return;edit(p=>{p.joker=true;p.jokers++;p.points-=JOKER_COST;p.cat.joker-=JOKER_COST;log(p,`Joker gezogen für ${st().title} (−${JOKER_COST})`)});toast(`Joker gezogen: −${JOKER_COST}`)}
+  else if(a==="walkhint"){const w=P().walk;if(!w||w.hint||w.res)return;edit(p=>{p.walk.hint=true;log(p,"Bilderrätsel: Hinweis genommen")})}
   else if(a==="hint"){const p0=P(),s0=st(),q0=p0.qi>=s0.qs.length?s0.pic:s0.qs[p0.qi];if(p0.picHint||!q0.hint||p0.res)return;
     edit(p=>{p.picHint=true;log(p,`${s0.title}: Hinweis genommen`)})}
   else if(a==="play"){const q=st().qs[P().qi];if(q&&q.notes)playReversed(q.notes)}
@@ -1063,7 +1089,8 @@ $("#view").addEventListener("submit",async e=>{
     if(v.length<2){$("#nameerr").innerHTML=`<div class="feedback bad">Mindestens zwei Buchstaben. Rudolph hat auch einen Namen.</div>`;return}
     edit(p=>{p.teamName=v;log(p,`Teamname: ${v}`)});toast(`Willkommen im Warteraum, ${v}!`);return}
   if(id==="manualform"){const v=$("#mcode").value;if(v)scan(v);return}
-  if(id==="wordform"){const v=$("#word").value.trim();$("#word").value="";if(!v){$("#worderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen. Ihr habt nur einen Versuch.</div>`;return}return answerText(v)}
+  if(id==="wordform"){const v=$("#word").value.trim();$("#word").value="";if(!v){$("#worderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen.</div>`;return}return answerText(v)}
+  if(id==="walkform"){const v=$("#walkword").value.trim();$("#walkword").value="";if(!v){$("#walkworderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen.</div>`;return}return answerWalk(v)}
   if(id==="hillform"){const p=P();if(!p.hill||p.gdone)return;const v=$("#hillcode").value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,""), h=S.content.hill;
     if(!v){$("#hillerr").innerHTML=`<div class="feedback bad">Erst die Zahl eintippen. Die Uhr läuft weiter!</div>`;return}
     if(v===h.code.replace(/[^0-9]/g,"")){const ms=hillTime(p);const q=clean(p);q.hillMs=ms;q.gdone={ok:true,head:fmtHill(ms),text:"Uhr gestoppt! Wie viele Punkte das bringt, entscheidet der Vergleich mit den anderen Teams bei der Siegerehrung."};
