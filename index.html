@@ -249,7 +249,7 @@ const TEAM_COUNT=4;            // Anzahl Teams (Team 1 bis 4), die Namen geben s
 const DEFAULT_MIN=70;            // Zeitlimit, in der Orga-Zentrale änderbar
 const JOKER_COST=50;
 const PENALTY=15;                // Sekunden Strafzeit bei falscher Antwort
-const PIC_PTS=100;               // Bilderrätsel und Rückwärts-Lied: ein Versuch
+const PIC_PTS=100, PIC_STEP=20, PIC_TRIES=5; // Bilderrätsel und Rückwärts-Lied: 5 Versuche, je Fehlversuch −20, Hinweis halbiert
 const HILL_PTS=[150,110,80,50];  // Bergwertung nach Rang
 const DEER_WINDOWS=[[8,25],[32,55]], DEER_PTS=50, DEER_GONE=180;
 const MUETZEN=2;
@@ -535,21 +535,30 @@ function viewQuiz(st,p){
   if(isPic){const pic=st.pic;
     return `${qHead(st,p,"Bilderrätsel")}<p class="q">Bilderrätsel: Welches Wort ist gesucht?</p>
     <div class="rebus">${pic.img?`<img src="${esc(pic.img)}" alt="Bilderrätsel" data-zoom>`:esc(pic.placeholder||"Bild folgt")}</div>${pic.img?`<p class="demo center">Bild antippen zum Vergrößern</p>`:""}
-    ${textForm("Lösungswort")}<p class="demo">Ein Versuch · richtig ${PIC_PTS} Punkte · falsch 0 Punkte, keine Strafzeit</p>`}
+    ${textBlock(pic,p,"Lösungswort")}`}
   if(q.type==="audio") return `${qHead(st,p,"Frage")}
     <div class="loud"><span class="ico">🔊</span><span>Dreht jetzt den Ton am Handy laut und schaltet den Lautlos-Modus aus, sonst hört ihr nichts!</span></div>
     <p class="q">${esc(q.q)}</p><button class="btn gold" data-act="play" id="playbtn">▶ Abspielen</button>
     <p class="mute small">Ihr dürft es so oft abspielen, wie ihr wollt.</p>
-    ${textForm("Titel des Liedes")}<p class="demo">Ein Versuch · richtig ${PIC_PTS} Punkte · falsch 0 Punkte</p>`;
+    ${textBlock(q,p,"Titel des Liedes")}`;
   const locked=p.lockUntil>Date.now(), left=Math.ceil((p.lockUntil-Date.now())/1000), ord=perm(q.o.length,S.code+st.id+p.qi);
   return `${qHead(st,p,"Frage")}<p class="q">${esc(q.q)}</p>
     <div class="opts">${ord.map((k,n)=>`<button class="opt owner-only ${p.wrong.includes(k)?"wrong":""}" data-ans="${k}" ${locked||p.wrong.includes(k)?"disabled":""}><span class="k">${"ABC"[n]}</span>${esc(q.o[k])}</button>`).join("")}</div>
     ${locked?`<div class="feedback bad">${esc(p.fb)}<br>Strafzeit: <span id="lockleft">${left}</span> s</div>`:p.fb?`<div class="feedback bad">${esc(p.fb)} Weiter geht's.</div>`:""}
     <p class="demo">1. Versuch 100 Punkte · 2. Versuch 50 · danach 20</p>`;
 }
+const picPts=p=>Math.max(0,(PIC_PTS-PIC_STEP*(p.picWrong||0))/(p.picHint?2:1));
+function textBlock(q,p,label){
+  const left=PIC_TRIES-(p.picWrong||0);
+  return `${p.picHint?`<div class="reveal"><span class="eyebrow">Hinweis</span><br>${esc(q.hint)}</div>`:""}
+    ${(p.picGuesses||[]).length?`<div class="feedback bad">${esc(p.fb||"Leider falsch.")} Bisher probiert: ${p.picGuesses.map(g=>"„"+esc(g)+"“").join(", ")}</div>`:""}
+    ${textForm(label)}
+    <p class="small"><b>Jetzt noch ${picPts(p)} Punkte drin</b> <span class="mute">· noch ${left} ${left===1?"Versuch":"Versuche"} · jeder Fehlversuch −${PIC_STEP} · keine Strafzeit</span></p>
+    ${q.hint&&!p.picHint?`<button class="btn ghost slim owner-only" data-act="hint">Hinweis nehmen (Punkte halbieren)</button>`:""}`;
+}
 function textForm(label){return `<form id="wordform" class="stack owner-only" autocomplete="off"><div class="field"><label for="word">${label}</label><input type="text" id="word" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div id="worderr"></div><button class="btn" type="submit">Lösung abgeben</button></form>`}
-function nextQ(p){p.qi++;Object.assign(p,{tries:0,wrong:[],fb:null,res:null,lockUntil:0});
+function nextQ(p){p.qi++;Object.assign(p,{tries:0,wrong:[],fb:null,res:null,lockUntil:0,picWrong:0,picHint:false,picGuesses:[]});
   if(p.qi>st().qs.length){p.phase="game";p.gdone=null;p.lens=null;p.hill=null;game=null}}
 const st=()=>curSt();
 function answerMC(k){
@@ -562,12 +571,14 @@ function answerMC(k){
   saveP(p);
 }
 function answerText(v){
-  const p=clean(P()), s=st(), isPic=p.qi>=s.qs.length, q=isPic?s.pic:s.qs[p.qi];
+  const p=clean(P()), s=st(), isPic=p.qi>=s.qs.length, q=isPic?s.pic:s.qs[p.qi], what=isPic?"Bilderrätsel":"Rückwärts-Lied";
   if(p.res)return;
   const ok=fuzzyOk(v,q.answers), sol=q.solution||q.answers[0];
-  if(ok){p.points+=PIC_PTS;p.cat.quiz+=PIC_PTS;p.res={ok:true,text:`Richtig, „${sol}“! +${PIC_PTS} Punkte.`};toast(`Richtig! +${PIC_PTS}`)}
-  else{p.mistakes++;p.res={ok:false,text:`Leider falsch. Gesucht war „${sol}“. Keine Punkte, aber auch keine Strafzeit.`}}
-  log(p,`${s.title}, ${isPic?"Bilderrätsel":"Rückwärts-Lied"}: ${ok?"richtig (+"+PIC_PTS+")":"falsch („"+v+"“)"}`);
+  if(ok){const pts=picPts(p);p.points+=pts;p.cat.quiz+=pts;p.res={ok:true,text:`Richtig, „${sol}“! +${pts} Punkte.`};toast(`Richtig! +${pts}`);
+    log(p,`${s.title}, ${what}: richtig im ${(p.picWrong||0)+1}. Versuch${p.picHint?" mit Hinweis":""} (+${pts})`)}
+  else{p.mistakes++;p.picWrong=(p.picWrong||0)+1;p.picGuesses=[...(p.picGuesses||[]),v];log(p,`${s.title}, ${what}: falsch („${v}“)`);
+    if(p.picWrong>=PIC_TRIES)p.res={ok:false,text:`Alle ${PIC_TRIES} Versuche aufgebraucht. Gesucht war „${sol}“. Keine Punkte, aber auch keine Strafzeit.`};
+    else{p.fb=rnd(["Leider falsch.","Knapp daneben?","Nope.","Fast! Oder auch nicht."]);toast(`Falsch. Noch ${PIC_TRIES-p.picWrong} Versuche`)}}
   saveP(p);
 }
 /* Glockenspiel fürs Rückwärts-Lied */
@@ -977,6 +988,8 @@ $("#view").addEventListener("click",async e=>{
     p.lens.wrong.push(k);toast(`Nope. −${l.wrongCost} Punkte`);return saveP(p)}
   const a=d.act, g=game;
   if(a==="joker"){if(P().joker)return;edit(p=>{p.joker=true;p.jokers++;p.points-=JOKER_COST;p.cat.joker-=JOKER_COST;log(p,`Joker gezogen für ${st().title} (−${JOKER_COST})`)});toast(`Joker gezogen: −${JOKER_COST}`)}
+  else if(a==="hint"){const p0=P(),s0=st(),q0=p0.qi>=s0.qs.length?s0.pic:s0.qs[p0.qi];if(p0.picHint||!q0.hint||p0.res)return;
+    edit(p=>{p.picHint=true;log(p,`${s0.title}: Hinweis genommen`)})}
   else if(a==="play"){const q=st().qs[P().qi];if(q&&q.notes)playReversed(q.notes)}
   else if(a==="qnext"){if(!P().res)return;edit(p=>nextQ(p))}
   else if(a==="next"){if(P().phase!=="reward")return;edit(p=>{p.step++;Object.assign(p,{phase:"arrive",joker:false,gdone:null,lens:null,hill:null})});game=null;hillAsk=false;window.scrollTo(0,0)}
@@ -1050,7 +1063,7 @@ $("#view").addEventListener("submit",async e=>{
     if(v.length<2){$("#nameerr").innerHTML=`<div class="feedback bad">Mindestens zwei Buchstaben. Rudolph hat auch einen Namen.</div>`;return}
     edit(p=>{p.teamName=v;log(p,`Teamname: ${v}`)});toast(`Willkommen im Warteraum, ${v}!`);return}
   if(id==="manualform"){const v=$("#mcode").value;if(v)scan(v);return}
-  if(id==="wordform"){const v=$("#word").value.trim();if(!v){$("#worderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen. Ihr habt nur einen Versuch.</div>`;return}return answerText(v)}
+  if(id==="wordform"){const v=$("#word").value.trim();$("#word").value="";if(!v){$("#worderr").innerHTML=`<div class="feedback bad">Erst etwas eintippen. Ihr habt nur einen Versuch.</div>`;return}return answerText(v)}
   if(id==="hillform"){const p=P();if(!p.hill||p.gdone)return;const v=$("#hillcode").value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,""), h=S.content.hill;
     if(!v){$("#hillerr").innerHTML=`<div class="feedback bad">Erst die Zahl eintippen. Die Uhr läuft weiter!</div>`;return}
     if(v===h.code.replace(/[^0-9]/g,"")){const ms=hillTime(p);const q=clean(p);q.hillMs=ms;q.gdone={ok:true,head:fmtHill(ms),text:"Uhr gestoppt! Wie viele Punkte das bringt, entscheidet der Vergleich mit den anderen Teams bei der Siegerehrung."};
