@@ -491,11 +491,12 @@ function viewStation(){
   if(!started()) return `<section class="card"><p class="eyebrow">Warteraum · Team ${S.team.idx+1}</p><h2>${esc(tName(S.team))}</h2>
     <ul class="rules">
      <li><b>01</b><span>Es gibt 4 Stationen. Ein Rätsel in alter Zunge verrät jeweils den nächsten Ort. Wer verzweifelt, zieht den Joker (−${JOKER_COST} Punkte).</span></li>
-     <li><b>02</b><span>Vor Ort den QR-Code scannen. Dann warten Fragen, ein Bilderrätsel und ein Mini-Spiel. Falsch geraten heißt ${PENALTY} Sekunden Strafzeit.</span></li>
-     <li><b>03</b><span>Nach der vierten Station geht's zurück zur USV-Laufbahn. Dort den Ziel-Code scannen.</span></li>
-     <li><b>04</b><span>Ihr habt ${(S.game&&S.game.durationMin)||DEFAULT_MIN} Minuten. Wer zu spät kommt, verliert Punkte. Früher da sein bringt nichts extra.</span></li>
+     <li><b>02</b><span>Vor Ort den QR-Code scannen. Dann warten vier Fragen und ein Mini-Spiel. Falsch geraten heißt ${PENALTY} Sekunden Strafzeit.</span></li>
+     <li><b>03</b><span>Danach nehmt ihr ein Bilderrätsel mit auf den Weg. Es ist vorbei, sobald ihr den QR-Code der nächsten Station scannt.</span></li>
+     <li><b>04</b><span>Nach der vierten Station geht's zurück zur USV-Laufbahn. Dort den Ziel-Code scannen.</span></li>
+     <li><b>05</b><span>Ihr habt ${(S.game&&S.game.durationMin)||DEFAULT_MIN} Minuten. Wer zu spät kommt, verliert Punkte. Früher da sein bringt nichts extra.</span></li>
      <li><b>+</b><span>Sidequests für Extrapunkte findet ihr unten im Tab. Und haltet in der ersten Stunde die Augen offen: Ein Rentier schaut vorbei.</span></li>
-     <li><b>!</b><span>Bitte nicht googeln. Ehrensache unter Läufer*innen.</span></li>
+     <li><b>!</b><span>Nicht googeln und keine KI fragen. Ehrensache unter Läufer*innen.</span></li>
     </ul>
     <div class="feedback info center">Wartet auf den Startschuss der Orga …</div>
     <button class="btn ghost slim owner-only" data-act="rename">Teamnamen ändern</button></section>
