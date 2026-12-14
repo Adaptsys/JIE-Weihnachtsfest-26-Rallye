@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@500;700&family=UnifrakturMaguntia&display=swap">
 <script src="qrcode.js"></script>
+<script src="jszip.min.js"></script>
 <style>
 /* Layout: one-column phone app — sticky race header with shared countdown, station card, fixed tab bar. Night-run look, single theme. */
 :root{
@@ -755,7 +756,7 @@ function questCard(q){
 }
 function photoRow(s,orga){
   const q=QUESTS.find(x=>x.id===s.q)||{title:s.q,pts:0};
-  return `<div class="sub ${orga?"big":""}"><img src="${s.img}" alt="Foto ${esc(q.title)}"><div class="info">
+  return `<div class="sub ${orga?"big":""}"><img src="${s.img}" alt="Foto ${esc(q.title)}" data-zoom><div class="info">
    ${orga?`<span class="demo">${esc(orgaTeamName(s.team))} · ${clockS(s.at)}</span>`:""}
    ${q.suffix?`<span class="sign">${esc(s.text)}</span>`:`<b class="small">${esc(q.title)}${s.text?" · "+esc(s.text):""}</b>`}
    ${orga?`<div class="orga"><button class="y" data-g="${s.id}" data-v="ok">Bestätigen +${q.pts}</button><button class="n" data-g="${s.id}" data-v="no">Ablehnen</button></div>`
@@ -779,8 +780,12 @@ function viewQuests(){
    ${S.photos.length?`<div class="subs">${S.photos.map(s=>photoRow(s,false)).join("")}</div>`:`<p class="mute small">Noch nichts eingereicht. Irgendwo da draußen wartet ein Dackel auf eine Mütze.</p>`}</section>`;
 }
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
-  img.onload=()=>{const sc=Math.min(1,640/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
-    c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.65))};
+  img.onload=()=>{URL.revokeObjectURL(u);
+    // groß genug, um Straßenschilder zu lesen; Firestore erlaubt max. 1 MiB pro Dokument
+    for(const [max,qual] of [[1280,.72],[1280,.55],[1024,.55],[800,.5]]){
+      const sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);const d=c.toDataURL("image/jpeg",qual);if(d.length<850000)return res(d)}
+    rej(new Error("too big"))};
   img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"))};img.src=u})}
 async function submitQuest(form){
   const q=QUESTS.find(x=>x.id===form.dataset.q), f=$("#qfoto").files[0], ti=$("#qtext"), text=ti?ti.value.trim().replace(/[.\s]+$/,""):"";
@@ -875,7 +880,9 @@ function viewOrga(){
      <div class="field"><label for="adjreason">Grund</label><input type="text" id="adjreason" maxlength="60" placeholder="Überzeit"></div></div>
      <div id="adjerr"></div><button class="btn gold slim" type="submit">Buchen</button></form>
     <div id="oadj" class="stack"></div></section>
-   <section class="stack"><h3>Fotos prüfen</h3><div id="ophotos"></div></section>
+   <section class="stack"><h3>Fotos prüfen</h3><p class="demo">Foto antippen zum Vergrößern</p><div id="ophotos"></div></section>
+   <section class="card"><h3>Alle Fotos herunterladen</h3><p class="mute small">Alle eingereichten Sidequest-Fotos als ZIP-Datei, sortiert nach Team. Vor „Spiel zurücksetzen“ machen, danach sind die Fotos gelöscht.</p>
+    <button class="btn slim" data-act="photozip">Fotos herunterladen (.zip)</button></section>
    <section class="card"><h3>Drucken</h3><p class="mute small">QR-Codes für die vier Stationen und das Ziel an der USV-Laufbahn, dazu die Team-Kärtchen mit Code. Am besten laminieren oder in Klarsichthüllen stecken.</p>
     <div class="row2"><button class="btn slim" data-act="print-qr">Stations-QR-Codes</button><button class="btn ghost slim" data-act="print-teams">Team-Kärtchen</button></div></section>
    <section class="card"><h3>Abschlussbericht</h3><p class="mute small">Endstand, Bergwertung, Zeiten, Sidequests, Korrekturen und das Protokoll jedes Teams als Textdatei.</p>
@@ -913,6 +920,23 @@ function updateOrga(){
   setHTML($("#ophotos"),pend.length?`<div class="subs">${pend.map(s=>photoRow(s,true)).join("")}</div>`:`<p class="mute small">Keine offenen Fotos. Die Teams sind wohl noch auf Dackelsuche.</p>`);
   const adj=S.orga.teams.flatMap(t=>(t.adj||[]).map(a=>({...a,team:t.id}))).sort((a,b)=>b.at-a.at);
   setHTML($("#oadj"),adj.map(a=>`<div class="adjrow"><span class="small"><b>${a.pts>0?"+":""}${a.pts}</b> für ${esc(orgaTeamName(a.team))} · ${esc(a.reason)} <span class="demo">${clock(a.at)}</span></span><button class="mini" data-undo="${esc(a.team)}|${a.at}">Rückgängig</button></div>`).join(""));
+}
+async function downloadPhotos(btn){
+  const list=S.orga.photos; if(!list.length)return toast("Noch keine Fotos eingereicht.");
+  if(!window.JSZip)return toast("ZIP-Funktion konnte nicht geladen werden. Seite neu laden.");
+  btn.disabled=true;btn.textContent="Packe Fotos …";
+  try{
+    const zip=new JSZip(), safe=x=>String(x).replace(/[^\wäöüÄÖÜß -]+/g,"").trim().replace(/\s+/g,"_").slice(0,40)||"x", used={};
+    for(const ph of list){const tm=S.orga.teams.find(t=>t.id===ph.team), q=QUESTS.find(x=>x.id===ph.q)||{title:ph.q};
+      const folder=tm?`Team_${tm.idx+1}_${safe(tName(tm))}`:safe(ph.team), st={ok:"bestaetigt",no:"abgelehnt",pending:"offen"}[ph.status]||ph.status;
+      let name=`${new Date(ph.at).toTimeString().slice(0,5).replace(":","-")}_${safe(q.title)}${ph.text?"_"+safe(ph.text):""}_${st}`;
+      const key=folder+"/"+name;used[key]=(used[key]||0)+1;if(used[key]>1)name+="_"+used[key];
+      zip.file(`${folder}/${name}.jpg`,ph.img.split(",")[1],{base64:true})}
+    const blob=await zip.generateAsync({type:"blob"}), u=URL.createObjectURL(blob), el=document.createElement("a");
+    el.href=u;el.download=`punschrallye-fotos-${new Date().toISOString().slice(0,10)}.zip`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);
+    toast(`${list.length} Fotos heruntergeladen`);
+  }catch(x){console.error(x);toast("Herunterladen hat nicht geklappt.")}
+  btn.disabled=false;btn.textContent="Fotos herunterladen (.zip)";
 }
 function genCode(used){let c;do{c=rnd(CODE_WORDS)+"-"+(100+Math.floor(Math.random()*900))}while(used.includes(c));return c}
 async function makeTeams(){
@@ -1052,6 +1076,7 @@ async function orgaClick(t,d){
     startAsk=false;const dur=Math.max(10,Math.min(240,parseInt(S.orga.dur,10)||DEFAULT_MIN));
     await store.set("config/game",{startedAt:Date.now(),durationMin:dur});return toast(`Los geht's! ${dur} Minuten laufen.`)}
   if(a==="time-plus"||a==="time-minus"){const g=S.game;await store.update("config/game",{durationMin:Math.max(5,(g.durationMin||DEFAULT_MIN)+(a==="time-plus"?5:-5))});return}
+  if(a==="photozip")return downloadPhotos(t);
   if(a==="print-qr")return printSheet("qr");
   if(a==="print-teams")return printSheet("teams");
   if(a==="report"){$("#oreport").innerHTML=`<div class="field"><label for="reptext">Bericht (Stand ${clockS(now)})</label><textarea id="reptext" rows="14" readonly></textarea></div>
