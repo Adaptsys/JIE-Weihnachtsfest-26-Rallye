@@ -508,7 +508,7 @@ function viewStation(){
   if(p.phase==="arrive"){
     body=`<p class="eyebrow">Nächstes Ziel · Station ${p.step+1} von 4</p>
     ${scrollBox(st.riddle,"Kunde vom Wege")}
-    ${p.joker?`<div class="reveal"><span class="eyebrow">Joker</span><br><b>${esc(st.title)}</b></div>`:`<button class="btn ghost slim owner-only" data-act="joker">Joker: Ort verraten (−${JOKER_COST} Punkte)</button>`}
+    ${p.joker?`<div class="reveal"><span class="eyebrow">Joker</span><br><b>${esc(st.title)}</b>${st.joker?`<br>${esc(st.joker)}`:""}</div>`:`<button class="btn ghost slim owner-only" data-act="joker">Joker: Ort verraten (−${JOKER_COST} Punkte)</button>`}
     <p class="mute small">Am Ziel hängt ein QR-Code. Scannt ihn mit der Handy-Kamera, dann geht es hier weiter.</p>${manualCode()}`;
     return `${route()}<section class="card">${body}</section>${walkBox(p)}`;
   } else if(p.phase==="quiz") body=viewQuiz(st,p);
