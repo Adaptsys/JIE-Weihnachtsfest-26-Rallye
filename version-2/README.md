@@ -1,6 +1,6 @@
 # JIE Punsch-Rallye · Version 2
 
-Kopie der App, wie sie am 15.12.2026 gelaufen ist (die liegt unverändert im Hauptordner, Git-Tag `event-2026-12-15`).
+Kopie der App, wie sie am 15.12.2026 gelaufen ist (die liegt unverändert im Hauptordner, Git-Commit `313630f`).
 Hier sind die Punkte aus der Nachbereitung schon eingebaut:
 
 - **Timer-Spiele** (Bergwertung, Rentier-Sprint, Linsen-Schärfe): Die Aufgabe bleibt sichtbar, während die Uhr läuft. Start-Knöpfe sind die ersten 1,5 Sekunden gesperrt, damit ein Doppeltipp nichts startet.
